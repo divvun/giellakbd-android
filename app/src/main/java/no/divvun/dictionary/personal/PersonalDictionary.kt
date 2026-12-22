@@ -20,8 +20,10 @@ class PersonalDictionary(private val context: Context?, locale: Locale) : Dictio
         LanguageUseCase(database).execute(locale.toLanguage())
     }
 
+    /** The languages stored so far have the script of a tag such as crk-Cans as their country. */
     private fun Locale.toLanguage(): Language {
-        return Language(language, country, variant)
+        val parts = toLanguageTag().split('-', limit = 3)
+        return Language(parts[0], parts.getOrElse(1) { "" }.uppercase(Locale.ROOT), parts.getOrElse(2) { "" })
     }
 
     override fun getSuggestions(

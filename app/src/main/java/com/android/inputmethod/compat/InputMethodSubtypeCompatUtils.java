@@ -23,7 +23,6 @@ import android.view.inputmethod.InputMethodSubtype;
 import com.android.inputmethod.annotations.UsedForTesting;
 import com.android.inputmethod.latin.RichInputMethodSubtype;
 import com.android.inputmethod.latin.common.Constants;
-import com.android.inputmethod.latin.common.LocaleUtils;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
@@ -93,7 +92,8 @@ public final class InputMethodSubtypeCompatUtils {
                 return Locale.forLanguageTag(languageTag);
             }
         }
-        return LocaleUtils.constructLocaleFromString(subtype.getLocale());
+        // The locale may have a script, as crk_Cans has, or a private-use part.
+        return Locale.forLanguageTag(subtype.getLocale().replace('_', '-'));
     }
 
     @UsedForTesting
