@@ -101,11 +101,6 @@ class KeyboardSwitcher private constructor()// Intentional empty constructor for
             }
         }
 
-    val currentKeyboardScriptId: Int
-        get() = if (null == mKeyboardLayoutSet) {
-            ScriptUtils.SCRIPT_UNKNOWN
-        } else mKeyboardLayoutSet!!.scriptId
-
     private fun initInternal(latinIme: LatinIME) {
         mLatinIME = latinIme
         mRichImm = RichInputMethodManager.getInstance()

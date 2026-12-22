@@ -41,10 +41,11 @@ import com.android.inputmethod.latin.settings.SpacingAndPunctuations;
 import com.android.inputmethod.latin.utils.CapsModeUtils;
 import com.android.inputmethod.latin.utils.DebugLogUtils;
 import com.android.inputmethod.latin.utils.NgramContextUtils;
-import com.android.inputmethod.latin.utils.ScriptUtils;
 import com.android.inputmethod.latin.utils.SpannableStringUtils;
 import com.android.inputmethod.latin.utils.StatsUtils;
 import com.android.inputmethod.latin.utils.TextRange;
+
+import no.divvun.runtime.CursorContext;
 
 import java.util.concurrent.TimeUnit;
 
@@ -683,24 +684,13 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 prev, spacingAndPunctuations, n);
     }
 
-    private static boolean isPartOfCompositionForScript(final int codePoint,
-            final SpacingAndPunctuations spacingAndPunctuations, final int scriptId) {
-        // We always consider word connectors part of compositions.
-        return spacingAndPunctuations.isWordConnector(codePoint)
-                // Otherwise, it's part of composition if it's part of script and not a separator.
-                || (!spacingAndPunctuations.isWordSeparator(codePoint)
-                        && ScriptUtils.isLetterPartOfScript(codePoint, scriptId));
-    }
-
     /**
-     * Returns the text surrounding the cursor.
+     * Returns the text surrounding the cursor, with the word there as the speller sees words, in
+     * whatever script.
      *
-     * @param spacingAndPunctuations the rules for spacing and punctuation
-     * @param scriptId the script we consider to be writing words, as one of ScriptUtils.SCRIPT_*
      * @return a range containing the text surrounding the cursor
      */
-    public TextRange getWordRangeAtCursor(final SpacingAndPunctuations spacingAndPunctuations,
-            final int scriptId) {
+    public TextRange getWordRangeAtCursor() {
         mIC = mParent.getCurrentInputConnection();
         if (!isConnected()) {
             return null;
@@ -719,30 +709,14 @@ public final class RichInputConnection implements PrivateCommandPerformer {
             return null;
         }
 
-        // Going backward, find the first breaking point (separator)
-        int startIndexInBefore = before.length();
-        while (startIndexInBefore > 0) {
-            final int codePoint = Character.codePointBefore(before, startIndexInBefore);
-            if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, scriptId)) {
-                break;
-            }
-            --startIndexInBefore;
-            if (Character.isSupplementaryCodePoint(codePoint)) {
-                --startIndexInBefore;
-            }
+        final String word = CursorContext.at(before.toString(), after.toString()).current();
+        int charsBeforeCursor = Math.min(word.length(), before.length());
+        while (charsBeforeCursor > 0 && !isSplitByCursor(word, charsBeforeCursor, before, after)) {
+            --charsBeforeCursor;
         }
-
-        // Find last word separator after the cursor
-        int endIndexInAfter = -1;
-        while (++endIndexInAfter < after.length()) {
-            final int codePoint = Character.codePointAt(after, endIndexInAfter);
-            if (!isPartOfCompositionForScript(codePoint, spacingAndPunctuations, scriptId)) {
-                break;
-            }
-            if (Character.isSupplementaryCodePoint(codePoint)) {
-                ++endIndexInAfter;
-            }
-        }
+        final int startIndexInBefore = before.length() - charsBeforeCursor;
+        final int endIndexInAfter = isSplitByCursor(word, charsBeforeCursor, before, after)
+                ? word.length() - charsBeforeCursor : 0;
 
         final boolean hasUrlSpans =
                 SpannableStringUtils.hasUrlSpans(before, startIndexInBefore, before.length())
@@ -754,6 +728,15 @@ public final class RichInputConnection implements PrivateCommandPerformer {
                 SpannableStringUtils.concatWithNonParagraphSuggestionSpansOnly(before, after),
                         startIndexInBefore, before.length() + endIndexInAfter, before.length(),
                         hasUrlSpans);
+    }
+
+    private static boolean isSplitByCursor(final String word, final int charsBeforeCursor,
+            final CharSequence before, final CharSequence after) {
+        final int charsAfterCursor = word.length() - charsBeforeCursor;
+        return TextUtils.regionMatches(before, before.length() - charsBeforeCursor,
+                        word, 0, charsBeforeCursor)
+                && charsAfterCursor <= after.length()
+                && TextUtils.regionMatches(after, 0, word, charsBeforeCursor, charsAfterCursor);
     }
 
     public boolean isCursorTouchingWord(final SpacingAndPunctuations spacingAndPunctuations,

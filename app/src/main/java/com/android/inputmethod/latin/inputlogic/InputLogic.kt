@@ -329,8 +329,7 @@ class InputLogic
     // Called from {@link SuggestionStripView} through the {@link SuggestionStripView#Listener}
     // interface
     fun onPickSuggestionManually(settingsValues: SettingsValues,
-                                 suggestionInfo: SuggestedWordInfo, keyboardShiftState: Int,
-                                 currentKeyboardScriptId: Int, handler: LatinIME.UIHandler): InputTransaction {
+                                 suggestionInfo: SuggestedWordInfo, keyboardShiftState: Int, handler: LatinIME.UIHandler): InputTransaction {
         val suggestedWords = mSuggestedWords
         val suggestion = suggestionInfo.word
         // If this is a punctuation picked from the suggestion strip, pass it to onCodeInput
@@ -341,8 +340,7 @@ class InputLogic
             // Word separators are suggested before the user inputs something.
             // Rely on onCodeInput to do the complicated swapping/stripping logic consistently.
             val event = Event.createPunctuationSuggestionPickedEvent(suggestionInfo)
-            return onCodeInput(settingsValues, event, keyboardShiftState,
-                    currentKeyboardScriptId, handler)
+            return onCodeInput(settingsValues, event, keyboardShiftState, handler)
         }
 
         val event = Event.createSuggestionPickedEvent(suggestionInfo)
@@ -498,8 +496,7 @@ class InputLogic
      * @return the complete transaction object
      */
     fun onCodeInput(settingsValues: SettingsValues,
-                    event: Event, keyboardShiftMode: Int,
-                    currentKeyboardScriptId: Int, handler: LatinIME.UIHandler): InputTransaction {
+                    event: Event, keyboardShiftMode: Int, handler: LatinIME.UIHandler): InputTransaction {
         mWordBeingCorrectedByCursor = null
         val infrontOrMiddle = wordComposer.realIsCursorFrontOrMiddleOfComposingWord
         val processedEvent = wordComposer.processEvent(event)
@@ -525,10 +522,10 @@ class InputLogic
         var currentEvent: Event? = processedEvent
         while (null != currentEvent) {
             if (currentEvent.isConsumed) {
-                handleConsumedEvent(currentEvent, inputTransaction, currentKeyboardScriptId,
+                handleConsumedEvent(currentEvent, inputTransaction,
                         handler, infrontOrMiddle)
             } else if (currentEvent.isFunctionalKeyEvent) {
-                handleFunctionalEvent(currentEvent, inputTransaction, currentKeyboardScriptId,
+                handleFunctionalEvent(currentEvent, inputTransaction,
                         handler)
             } else {
                 handleNonFunctionalEvent(currentEvent, inputTransaction, handler)
@@ -540,7 +537,7 @@ class InputLogic
         if (!mConnection.hasSlowInputConnection() && !wordComposer.isComposingWord
                 && (settingsValues.isWordCodePoint(processedEvent.mCodePoint) || processedEvent.mKeyCode == Constants.CODE_DELETE)) {
             mWordBeingCorrectedByCursor = getWordAtCursor(
-                    settingsValues, currentKeyboardScriptId)
+                    settingsValues)
         }
         if (!inputTransaction.didAutoCorrect() && processedEvent.mKeyCode != Constants.CODE_SHIFT
                 && processedEvent.mKeyCode != Constants.CODE_CAPSLOCK
@@ -657,7 +654,7 @@ class InputLogic
      * @param event The event to handle.
      * @param inputTransaction The transaction in progress.
      */
-    private fun handleConsumedEvent(event: Event, inputTransaction: InputTransaction, currentKeyboardScriptId: Int, handler: LatinIME.UIHandler, isInFrontOrMiddle: Boolean) {
+    private fun handleConsumedEvent(event: Event, inputTransaction: InputTransaction, handler: LatinIME.UIHandler, isInFrontOrMiddle: Boolean) {
         // A consumed event may have text to commit and an update to the composing state, so
         // we evaluate both. With some combiners, it's possible than an event contains both
         // and we enter both of the following if clauses.
@@ -675,7 +672,7 @@ class InputLogic
             resetEntireInputState(mConnection.expectedSelectionStart,
                     mConnection.expectedSelectionEnd, true /* clearSuggestionStrip */)
             val eventCopy = Event.createNonConsumedEvent(event)
-            onCodeInput(inputTransaction.mSettingsValues, eventCopy, inputTransaction.mShiftState, currentKeyboardScriptId, handler)
+            onCodeInput(inputTransaction.mSettingsValues, eventCopy, inputTransaction.mShiftState, handler)
             inputTransaction.setDidAffectContents()
             inputTransaction.setRequiresUpdateSuggestions()
         } else if (wordComposer.isComposingWord) {
@@ -697,11 +694,10 @@ class InputLogic
      * @param event The event to handle.
      * @param inputTransaction The transaction in progress.
      */
-    private fun handleFunctionalEvent(event: Event, inputTransaction: InputTransaction,
-                                      currentKeyboardScriptId: Int, handler: LatinIME.UIHandler) {
+    private fun handleFunctionalEvent(event: Event, inputTransaction: InputTransaction, handler: LatinIME.UIHandler) {
         when (event.mKeyCode) {
             Constants.CODE_DELETE -> {
-                handleBackspaceEvent(event, inputTransaction, currentKeyboardScriptId)
+                handleBackspaceEvent(event, inputTransaction)
                 // Backspace is a functional key, but it affects the contents of the editor.
                 inputTransaction.setDidAffectContents()
             }
@@ -741,7 +737,7 @@ class InputLogic
                 val deadKeyResult = event.textToCommit.toString()
 
                 val tmpEvent = Event.createSoftwareKeypressTextEvent(deadKeyResult)
-                onCodeInput(inputTransaction.mSettingsValues, tmpEvent, inputTransaction.mShiftState, currentKeyboardScriptId, handler)
+                onCodeInput(inputTransaction.mSettingsValues, tmpEvent, inputTransaction.mShiftState, handler)
                 // Notify that we affected the contents
                 inputTransaction.setDidAffectContents()
                 // We need to update suggestions due to new character beeing inserted
@@ -1037,8 +1033,7 @@ class InputLogic
      * @param event The event to handle.
      * @param inputTransaction The transaction in progress.
      */
-    private fun handleBackspaceEvent(event: Event, inputTransaction: InputTransaction,
-                                     currentKeyboardScriptId: Int) {
+    private fun handleBackspaceEvent(event: Event, inputTransaction: InputTransaction) {
         mSpaceState = SpaceState.NONE
         mDeleteCount++
 
@@ -1103,7 +1098,7 @@ class InputLogic
                         && !mConnection.isCursorFollowedByWordCharacter(
                                 inputTransaction.mSettingsValues.mSpacingAndPunctuations)) {
                     restartSuggestionsOnWordTouchedByCursor(inputTransaction.mSettingsValues,
-                            false /* forStartInput */, currentKeyboardScriptId)
+                            false /* forStartInput */)
                 }
                 return
             }
@@ -1179,7 +1174,7 @@ class InputLogic
                         // consider unlearning here because we may have already reached
                         // the previous word, and will lose it after next deletion.
                         hasUnlearnedWordBeingDeleted = hasUnlearnedWordBeingDeleted or unlearnWordBeingDeleted(
-                                inputTransaction.mSettingsValues, currentKeyboardScriptId)
+                                inputTransaction.mSettingsValues)
                         sendDownUpKeyEvent(KeyEvent.KEYCODE_DEL)
                         totalDeletedLength++
                     }
@@ -1205,7 +1200,7 @@ class InputLogic
                         // consider unlearning here because we may have already reached
                         // the previous word, and will lose it after next deletion.
                         hasUnlearnedWordBeingDeleted = hasUnlearnedWordBeingDeleted or unlearnWordBeingDeleted(
-                                inputTransaction.mSettingsValues, currentKeyboardScriptId)
+                                inputTransaction.mSettingsValues)
                         val codePointBeforeCursorToDeleteAgain = mConnection.codePointBeforeCursor
                         if (codePointBeforeCursorToDeleteAgain != Constants.NOT_A_CODE) {
                             val lengthToDeleteAgain = if (Character.isSupplementaryCodePoint(
@@ -1223,7 +1218,7 @@ class InputLogic
             if (!hasUnlearnedWordBeingDeleted) {
                 // Consider unlearning the word being deleted (if we have not done so already).
                 unlearnWordBeingDeleted(
-                        inputTransaction.mSettingsValues, currentKeyboardScriptId)
+                        inputTransaction.mSettingsValues)
             }
             if (mConnection.hasSlowInputConnection()) {
                 mSuggestionStripViewAccessor.setNeutralSuggestionStrip()
@@ -1233,18 +1228,16 @@ class InputLogic
                     && !mConnection.isCursorFollowedByWordCharacter(
                             inputTransaction.mSettingsValues.mSpacingAndPunctuations)) {
                 restartSuggestionsOnWordTouchedByCursor(inputTransaction.mSettingsValues,
-                        false /* forStartInput */, currentKeyboardScriptId)
+                        false /* forStartInput */)
             }
         }
     }
 
-    internal fun getWordAtCursor(settingsValues: SettingsValues, currentKeyboardScriptId: Int): String {
+    internal fun getWordAtCursor(settingsValues: SettingsValues): String {
         if (!mConnection.hasSelection()
                 && settingsValues.isSuggestionsEnabledPerUserSettings
                 && settingsValues.mSpacingAndPunctuations.mCurrentLanguageHasSpaces) {
-            val range = mConnection.getWordRangeAtCursor(
-                    settingsValues.mSpacingAndPunctuations,
-                    currentKeyboardScriptId)
+            val range = mConnection.getWordRangeAtCursor()
             if (range != null) {
                 return range.mWord.toString()
             }
@@ -1253,7 +1246,7 @@ class InputLogic
     }
 
     internal fun unlearnWordBeingDeleted(
-            settingsValues: SettingsValues, currentKeyboardScriptId: Int): Boolean {
+            settingsValues: SettingsValues): Boolean {
         if (mConnection.hasSlowInputConnection()) {
             // TODO: Refactor unlearning so that it does not incur any extra calls
             // to the InputConnection. That way it can still be performed on a slow
@@ -1266,7 +1259,7 @@ class InputLogic
         // TODO: Consider tracking whether or not this word was typed by the user.
         if (!mConnection.isCursorFollowedByWordCharacter(settingsValues.mSpacingAndPunctuations)) {
             val wordBeingDeleted = getWordAtCursor(
-                    settingsValues, currentKeyboardScriptId)
+                    settingsValues)
             if (!TextUtils.isEmpty(wordBeingDeleted)) {
                 unlearnWord(wordBeingDeleted, settingsValues, Constants.EVENT_BACKSPACE)
                 return true
@@ -1524,9 +1517,7 @@ class InputLogic
      * around only when we come here at input start time.
      */
     fun restartSuggestionsOnWordTouchedByCursor(settingsValues: SettingsValues,
-                                                forStartInput: Boolean,
-            // TODO: remove this argument, put it into settingsValues
-                                                currentKeyboardScriptId: Int) {
+                                                forStartInput: Boolean) {
         Log.d("InputLogic", "restartSuggestionsOnWordTouchedByCursor")
         // HACK: We may want to special-case some apps that exhibit bad behavior in case of
         // recorrection. This is a temporary, stopgap measure that will be removed later.
@@ -1555,8 +1546,7 @@ class InputLogic
             mLatinIME.mHandler.postUpdateSuggestionStrip(SuggestedWords.INPUT_STYLE_RECORRECTION)
             return
         }
-        val range = mConnection.getWordRangeAtCursor(
-                settingsValues.mSpacingAndPunctuations, currentKeyboardScriptId) ?: return
+        val range = mConnection.getWordRangeAtCursor() ?: return
 // Happens if we don't have an input connection at all
         if (range.length() <= 0) {
             // Race condition, or touching a word in a non-supported script.

@@ -28,7 +28,6 @@ import android.util.Log
 import android.util.SparseArray
 import android.util.Xml
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodSubtype
 
 import com.android.inputmethod.compat.EditorInfoCompatUtils
 import com.android.inputmethod.compat.InputMethodSubtypeCompatUtils
@@ -41,8 +40,6 @@ import com.android.inputmethod.latin.R
 import com.android.inputmethod.latin.RichInputMethodSubtype
 import com.android.inputmethod.latin.define.DebugFlags
 import com.android.inputmethod.latin.utils.InputTypeUtils
-import com.android.inputmethod.latin.utils.ScriptUtils
-import com.android.inputmethod.latin.utils.SubtypeLocaleUtils
 import com.android.inputmethod.latin.utils.XmlParseUtils
 
 import org.xmlpull.v1.XmlPullParser
@@ -60,9 +57,6 @@ import java.util.HashMap
  * [android.view.inputmethod.EditorInfo].
  */
 class KeyboardLayoutSet internal constructor(private val mContext: Context, private val mParams: Params) {
-
-    val scriptId: Int
-        get() = mParams.mScriptId
 
     class KeyboardLayoutSetException(cause: Throwable, val mKeyboardId: KeyboardId) : RuntimeException(cause)
 
@@ -87,7 +81,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         internal var mIsSpellChecker: Boolean = false
         internal var mKeyboardWidth: Int = 0
         internal var mKeyboardHeight: Int = 0
-        internal var mScriptId = ScriptUtils.SCRIPT_LATIN
         // Indicates if the user has enabled the split-layout preference
         // and the required ProductionFlags are enabled.
         internal var mIsSplitLayoutEnabledByUser: Boolean = false
@@ -291,8 +284,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
                     val tag = parser.name
                     if (TAG_ELEMENT == tag) {
                         parseKeyboardLayoutSetElement(parser)
-                    } else if (TAG_FEATURE == tag) {
-                        mParams.mScriptId = readScriptIdFromTagFeature(mResources, parser)
                     } else {
                         throw XmlParseUtils.IllegalStartTag(parser, tag, TAG_KEYBOARD_SET)
                     }
@@ -341,47 +332,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
 
             private val EMPTY_EDITOR_INFO = EditorInfo()
 
-            // Super redux version of reading the script ID for some subtype from Xml.
-            internal fun readScriptId(resources: Resources, subtype: InputMethodSubtype): Int {
-                val layoutSetName = KEYBOARD_LAYOUT_SET_RESOURCE_PREFIX + SubtypeLocaleUtils.getKeyboardLayoutSetName(subtype)
-                val xmlId = getXmlId(resources, layoutSetName)
-                val parser = resources.getXml(xmlId)
-                try {
-                    while (parser.eventType != XmlPullParser.END_DOCUMENT) {
-                        // Bovinate through the XML stupidly searching for TAG_FEATURE, and read
-                        // the script Id from it.
-                        parser.next()
-                        val tag = parser.name
-                        if (TAG_FEATURE == tag) {
-                            return readScriptIdFromTagFeature(resources, parser)
-                        }
-                    }
-                } catch (e: IOException) {
-                    throw RuntimeException(e.message + " in " + layoutSetName, e)
-                } catch (e: XmlPullParserException) {
-                    throw RuntimeException(e.message + " in " + layoutSetName, e)
-                } finally {
-                    parser.close()
-                }
-                // If the tag is not found, then the default script is Latin.
-                return ScriptUtils.SCRIPT_LATIN
-            }
-
-            @Throws(IOException::class, XmlPullParserException::class)
-            private fun readScriptIdFromTagFeature(resources: Resources,
-                                                   parser: XmlPullParser): Int {
-                val featureAttr = resources.obtainAttributes(Xml.asAttributeSet(parser),
-                        R.styleable.KeyboardLayoutSet_Feature)
-                try {
-                    val scriptId = featureAttr.getInt(R.styleable.KeyboardLayoutSet_Feature_supportedScript,
-                            ScriptUtils.SCRIPT_UNKNOWN)
-                    XmlParseUtils.checkEndTag(TAG_FEATURE, parser)
-                    return scriptId
-                } finally {
-                    featureAttr.recycle()
-                }
-            }
-
             private fun getXmlId(resources: Resources, keyboardLayoutSetName: String?): Int {
                 val packageName = resources.getResourcePackageName(
                         R.xml.keyboard_layout_set_qwerty)
@@ -424,7 +374,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
 
         private val TAG_KEYBOARD_SET = "KeyboardLayoutSet"
         private val TAG_ELEMENT = "Element"
-        private val TAG_FEATURE = "Feature"
 
         private val KEYBOARD_LAYOUT_SET_RESOURCE_PREFIX = "keyboard_layout_set_"
 
@@ -438,7 +387,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         private val sForcibleKeyboardCache = arrayOfNulls<Keyboard>(FORCIBLE_CACHE_SIZE)
         private val sKeyboardCache = HashMap<KeyboardId, SoftReference<Keyboard>>()
         private val sUniqueKeysCache = UniqueKeysCache.newInstance()
-        private val sScriptIdsForSubtypes = HashMap<InputMethodSubtype, Int>()
 
         fun onSystemLocaleChanged() {
             clearKeyboardCache()
@@ -451,17 +399,6 @@ class KeyboardLayoutSet internal constructor(private val mContext: Context, priv
         private fun clearKeyboardCache() {
             sKeyboardCache.clear()
             sUniqueKeysCache.clear()
-        }
-
-        fun getScriptId(resources: Resources,
-                        subtype: InputMethodSubtype): Int {
-            val value = sScriptIdsForSubtypes[subtype]
-            if (null == value) {
-                val scriptId = Builder.readScriptId(resources, subtype)
-                sScriptIdsForSubtypes[subtype] = scriptId
-                return scriptId
-            }
-            return value
         }
     }
 }

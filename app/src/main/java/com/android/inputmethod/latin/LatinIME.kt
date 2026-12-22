@@ -190,11 +190,9 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
                             msg.arg1 == ARG1_DISMISS_GESTURE_FLOATING_PREVIEW_TEXT)
                 }
                 MSG_RESUME_SUGGESTIONS -> latinIme.mInputLogic.restartSuggestionsOnWordTouchedByCursor(
-                        latinIme.mSettings.current, false /* forStartInput */,
-                        latinIme.mKeyboardSwitcher.currentKeyboardScriptId)
+                        latinIme.mSettings.current, false /* forStartInput */)
                 MSG_RESUME_SUGGESTIONS_FOR_START_INPUT -> latinIme.mInputLogic.restartSuggestionsOnWordTouchedByCursor(
-                        latinIme.mSettings.current, true /* forStartInput */,
-                        latinIme.mKeyboardSwitcher.currentKeyboardScriptId)
+                        latinIme.mSettings.current, true /* forStartInput */)
                 MSG_REOPEN_DICTIONARIES -> {
                     // We need to re-evaluate the currently composing word in case the script has
                     // changed.
@@ -1364,8 +1362,7 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
             mRichImm?.switchToShortcutIme(this)
         }
         val completeInputTransaction = mInputLogic.onCodeInput(mSettings.current, event,
-                mKeyboardSwitcher.keyboardShiftMode,
-                mKeyboardSwitcher.currentKeyboardScriptId, mHandler)
+                mKeyboardSwitcher.keyboardShiftMode, mHandler)
         updateStateAfterInputTransaction(completeInputTransaction)
         mKeyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
     }
@@ -1516,7 +1513,6 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
         val completeInputTransaction = mInputLogic.onPickSuggestionManually(
                 mSettings.current, suggestionInfo,
                 mKeyboardSwitcher.keyboardShiftMode,
-                mKeyboardSwitcher.currentKeyboardScriptId,
                 mHandler)
         updateStateAfterInputTransaction(completeInputTransaction)
     }
@@ -1645,8 +1641,6 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
         if (event.isHandled) {
             mInputLogic.onCodeInput(mSettings.current, event,
                     mKeyboardSwitcher.keyboardShiftMode,
-                    // TODO: this is not necessarily correct for a hardware keyboard right now
-                    mKeyboardSwitcher.currentKeyboardScriptId,
                     mHandler)
             return true
         }
