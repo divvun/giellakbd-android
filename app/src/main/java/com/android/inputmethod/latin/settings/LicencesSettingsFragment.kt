@@ -25,7 +25,7 @@ class LicencesSettingsFragment : SubScreenFragment() {
 
     private fun add(licence: Licence) {
         preferenceScreen.addPreference(Preference(activity).apply {
-            title = licence.name
+            title = titleOf(licence)
             summary = licence.licence
             isPersistent = false
             setOnPreferenceClickListener {
@@ -37,9 +37,11 @@ class LicencesSettingsFragment : SubScreenFragment() {
 
     private fun show(licence: Licence) {
         AlertDialog.Builder(activity)
-                .setTitle(licence.name)
+                .setTitle(titleOf(licence))
                 .setMessage(listOfNotNull(licence.url, licence.text).joinToString("\n\n"))
                 .setPositiveButton(android.R.string.ok, null)
                 .show()
     }
+
+    private fun titleOf(licence: Licence) = listOfNotNull(licence.name, licence.version).joinToString(" ")
 }

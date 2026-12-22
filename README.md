@@ -74,7 +74,7 @@ Every native library comes with a dependency, for `arm64-v8a` only. Google Play 
 
 ## Licences
 
-The About page lists the open-source software in the app: what the libraries with native code say they are made of, and what `assets/licences/libraries.json` names, with each licence's text beside it. A new dependency goes into that file.
+The About page lists the open-source software in the app: what Pahkat's client and Divvun Runtime say they are made of, and what `assets/licences/libraries.json` names, with each licence's text beside it. A new dependency goes into that file, with the start of its Maven artifacts' names if one of those two lists them as well, so that it is shown once.
 
 ## Releases
 
