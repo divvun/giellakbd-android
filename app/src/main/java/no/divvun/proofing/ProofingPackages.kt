@@ -105,19 +105,22 @@ object ProofingPackages : PahkatClient.Listener {
         set { copy(broken = if (opened) broken - packageId else broken + packageId) }
     }
 
-    /** For the keyboard, each time it opens: Android does not say when a keyboard is turned on. */
-    fun installMissing() {
+    /** For the keyboard, each time it opens: Android does not say when one is turned on or off. */
+    fun followKeyboards() {
         val status = current.value!!
         if (client == null || status.run != null) return
-        if ((missing() - status.unavailable).isNotEmpty()) UpdateWorker.scheduleNow(context)
+        if ((missing() - status.unavailable + unneeded()).isNotEmpty()) UpdateWorker.scheduleNow(context)
     }
 
-    /** Installs what the enabled keyboards need, and updates what is installed or says that it could. */
+    /**
+     * Installs what the enabled keyboards need, removes what none needs any more, and updates the
+     * rest or says that it could.
+     */
     fun refresh() {
         if (updatesByItself) {
             start(wanted(), update = true)
         } else {
-            missing().takeIf { it.isNotEmpty() }?.let { start(it, update = false) }
+            start(missing(), update = false)
             checkForUpdate()
         }
     }
@@ -132,13 +135,23 @@ object ProofingPackages : PahkatClient.Listener {
 
     private fun missing() = wanted() - boxes.keys
 
-    private fun start(packages: Set<String>, update: Boolean) {
+    /**
+     * The installed packages whose last keyboard was turned off. There are none while no keyboard is
+     * left on, since that may be for a moment only, and each package is a large download.
+     */
+    private fun unneeded(): Set<String> {
+        val needed = context.chosenKeyboards().map { it.proofing.packageId }.toSet()
+        return if (needed.isEmpty()) emptySet() else boxes.keys.intersect(ProofingBundles.packageIds) - needed
+    }
+
+    private fun start(install: Set<String>, update: Boolean) {
         val client = client ?: return
-        if (packages.isEmpty() || runUnderWay() != null) return
+        val remove = unneeded()
+        if ((install + remove).isEmpty() || runUnderWay() != null) return
         toDownload = 0
         updating = update
         try {
-            client.startRun(packages.toList(), update = update)
+            client.startRun(install.toList(), remove.toList(), update = update)
             set { copy(run = ProofingRun.Checking, failure = null) }
         } catch (e: PahkatException) {
             report(e)
@@ -152,8 +165,9 @@ object ProofingPackages : PahkatClient.Listener {
         set { copy(run = run ?: ProofingRun.Checking) }
         scope.launch {
             try {
-                val plan = client.check()
-                set { copy(updateBytes = plan.bytesToDownload.takeIf { plan.actions.isNotEmpty() }) }
+                val plan = client.check(remove = unneeded().toList())
+                val updates = plan.actions.any { it.step == Step.Update }
+                set { copy(updateBytes = plan.bytesToDownload.takeIf { updates }) }
             } catch (e: PahkatException) {
                 Timber.w(e, "Could not check for updates")
                 set { copy(failure = e.message) }
@@ -236,7 +250,7 @@ object ProofingPackages : PahkatClient.Listener {
             copy(run = null, failure = failureOf(result), unavailable = result.unavailable.toSet(),
                     updateBytes = updateBytes.takeUnless { updating && failure == null })
         }
-        installMissing()
+        followKeyboards()
     }
 
     private fun failureOf(result: RunResult) = result.failure?.takeIf { !result.stopped }?.message

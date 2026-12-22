@@ -26,7 +26,7 @@ class ProofingSettingsFragment : SubScreenFragment() {
 
     override fun onResume() {
         super.onResume()
-        ProofingPackages.installMissing()
+        ProofingPackages.followKeyboards()
         ProofingPackages.status.observeForever(observer)
     }
 

@@ -61,7 +61,7 @@ Each language's spellers come in a proofing bundle, a `.drb` file, inside the Pa
 
 `app/src/main/java/no/divvun/proofing` does the rest:
 
-- `ProofingPackages` installs the packages of the enabled keyboards and keeps them updated. It is the only code that calls Pahkat's client, `no.divvun:pahkat-mobile`. Downloads wait for an unmetered network unless the user asks for one on mobile data, in the "Spelling suggestions" settings. An app of the `dev` channel offers updates there instead of downloading them, since development builds are never published as patches.
+- `ProofingPackages` installs the packages of the enabled keyboards, keeps them updated, and removes one when the last keyboard that uses it is turned off, unless no keyboard is left on. It is the only code that calls Pahkat's client, `no.divvun:pahkat-mobile`. Downloads wait for an unmetered network unless the user asks for one on mobile data, in the "Spelling suggestions" settings. An app of the `dev` channel offers updates there instead of downloading them, since development builds are never published as patches.
 - `Spellers` opens the bundles where they lie, in the package's `package.pkt.box`, with `no.divvun:divvun-runtime-android`. The keyboard and Android's spell checker share one loaded speller for each language.
 
 `assets/pahkat-keys.styx` is the list of keys the client trusts, byte for byte the one the server publishes at `/v1/keys`.

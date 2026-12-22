@@ -30,6 +30,9 @@ object ProofingBundles {
 
     operator fun get(languageTag: String): Proofing? = bundles[languageTag]
 
+    /** The packages of all the app's keyboards, whether they are turned on or not. */
+    val packageIds: Set<String> get() = bundles.values.map { it.packageId }.toSet()
+
     /** kbdgen gives every keyboard of an app the same channel. */
     val channel: String? get() = bundles.values.firstNotNullOfOrNull { it.channel }
 }
@@ -37,23 +40,28 @@ object ProofingBundles {
 /** A keyboard the user has turned on whose language has a proofing package. */
 data class EnabledKeyboard(val name: String, val proofing: Proofing)
 
-/**
- * The keyboards of the languages the user chose. Until then Android has a keyboard on that nobody
- * asked for, the first of them all for most system languages, so it counts only while it is in use.
- */
-fun Context.enabledKeyboards(): List<EnabledKeyboard> {
+/** The keyboards of the languages the user chose. */
+fun Context.chosenKeyboards(): List<EnabledKeyboard> {
     val imm = getSystemService(InputMethodManager::class.java)
     val ours = imm.enabledInputMethodList.find { it.packageName == packageName } ?: return emptyList()
-    val subtypes = imm.getEnabledInputMethodSubtypeList(ours, false).ifEmpty {
-        listOfNotNull(imm.currentInputMethodSubtype.takeIf { UncachedInputMethodManagerUtils.isThisImeCurrent(this, imm) })
-    }
-    return subtypes.mapNotNull { subtype ->
-        ProofingBundles[subtype.tag]?.let { proofing ->
-            val name = subtype.getDisplayName(this, packageName, applicationInfo).toString()
-            EnabledKeyboard(name, proofing)
-        }
-    }
+    return imm.getEnabledInputMethodSubtypeList(ours, false).mapNotNull(::enabledKeyboard)
 }
+
+/**
+ * The keyboards the user chose. Until then Android has a keyboard on that nobody asked for, the
+ * first of them all for most system languages, so it counts only while it is in use.
+ */
+fun Context.enabledKeyboards(): List<EnabledKeyboard> = chosenKeyboards().ifEmpty {
+    val imm = getSystemService(InputMethodManager::class.java)
+    listOfNotNull(imm.currentInputMethodSubtype
+            ?.takeIf { UncachedInputMethodManagerUtils.isThisImeCurrent(this, imm) }
+            ?.let(::enabledKeyboard))
+}
+
+private fun Context.enabledKeyboard(subtype: InputMethodSubtype): EnabledKeyboard? =
+        ProofingBundles[subtype.tag]?.let { proofing ->
+            EnabledKeyboard(subtype.getDisplayName(this, packageName, applicationInfo).toString(), proofing)
+        }
 
 @Suppress("DEPRECATION")
 private val InputMethodSubtype.tag get() = locale.toLanguageTag()

@@ -786,7 +786,7 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
     }
 
     override fun onStartInput(editorInfo: EditorInfo, restarting: Boolean) {
-        ProofingPackages.installMissing()
+        ProofingPackages.followKeyboards()
         mHandler.onStartInput(editorInfo, restarting)
     }
 

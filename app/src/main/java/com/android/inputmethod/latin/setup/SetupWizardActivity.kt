@@ -274,7 +274,7 @@ class SetupWizardActivity : Activity(), View.OnClickListener {
             return
         }
         updateSetupStepView()
-        if (hasSeenSubtypes) ProofingPackages.installMissing()
+        if (hasSeenSubtypes) ProofingPackages.followKeyboards()
         ProofingPackages.status.observeForever(downloadObserver)
     }
 
