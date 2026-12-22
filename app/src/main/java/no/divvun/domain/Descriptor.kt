@@ -14,14 +14,15 @@ import java.lang.reflect.Type
 import java.util.*
 
 data class Keyboard(
-        val speller: Speller?,
         val transforms: DeadKeyNode.Parent
 )
 
-data class Speller(
-        val path: String?,
-        @SerializedName(value="packageUrl", alternate= ["package_url"])
-        val packageUrl: String?
+/** The bundle a keyboard spells with: [path] is its place in the box of the package [packageId]. */
+data class Proofing(
+        @SerializedName("package")
+        val packageId: String,
+        val path: String,
+        val channel: String?
 )
 
 sealed class DeadKeyNode {

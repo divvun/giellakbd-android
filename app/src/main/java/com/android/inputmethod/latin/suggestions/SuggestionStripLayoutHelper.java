@@ -44,13 +44,10 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import com.android.inputmethod.accessibility.AccessibilityUtils;
-import com.android.inputmethod.annotations.UsedForTesting;
 import com.android.inputmethod.latin.PunctuationSuggestions;
 import com.android.inputmethod.latin.R;
 import com.android.inputmethod.latin.SuggestedWords;
 import com.android.inputmethod.latin.SuggestedWords.SuggestedWordInfo;
-import com.android.inputmethod.latin.settings.Settings;
-import com.android.inputmethod.latin.settings.SettingsValues;
 import com.android.inputmethod.latin.utils.ResourceUtils;
 import com.android.inputmethod.latin.utils.ViewLayoutUtils;
 
@@ -90,7 +87,6 @@ final class SuggestionStripLayoutHelper {
     private final float mAlphaObsoleted;
     private final float mCenterSuggestionWeight;
     private final int mCenterPositionInStrip;
-    private final int mTypedWordPositionWhenAutocorrect;
     private final Drawable mMoreSuggestionsHint;
     private static final String MORE_SUGGESTIONS_HINT = "\u2026";
 
@@ -149,10 +145,6 @@ final class SuggestionStripLayoutHelper {
                 res.getDimension(R.dimen.config_more_suggestions_hint_text_size),
                 mColorAutoCorrect);
         mCenterPositionInStrip = mSuggestionsCountInStrip / 2;
-        // Assuming there are at least three suggestions. Also, note that the suggestions are
-        // laid out according to script direction, so this is left of the center for LTR scripts
-        // and right of the center for RTL scripts.
-        mTypedWordPositionWhenAutocorrect = mCenterPositionInStrip - 1;
         mMoreSuggestionsBottomGap = res.getDimensionPixelOffset(
                 R.dimen.config_more_suggestions_bottom_gap);
         mMoreSuggestionsRowHeight = res.getDimensionPixelSize(
@@ -225,79 +217,24 @@ final class SuggestionStripLayoutHelper {
     }
 
     /**
-     * Convert an index of {@link SuggestedWords} to position in the suggestion strip.
-     * @param indexInSuggestedWords the index of {@link SuggestedWords}.
-     * @param suggestedWords the suggested words list
+     * Where a suggested word goes in the suggestion strip: the best suggestion in the center, the
+     * others left and right of it by turns, and the typed word last, where nothing else goes.
+     * Alone, the typed word takes the center.
+     *
+     * @param indexInSuggestedWords the index of the word.
+     * @param suggestedWords the suggested words.
      * @return Non-negative integer of the position in the suggestion strip.
-     *         Negative integer if the word of the index shouldn't be shown on the suggestion strip.
      */
     private int getPositionInSuggestionStrip(final int indexInSuggestedWords,
             final SuggestedWords suggestedWords) {
-        final SettingsValues settingsValues = Settings.getInstance().getCurrent();
-        final boolean shouldOmitTypedWord = shouldOmitTypedWord(suggestedWords.getMInputStyle(),
-                settingsValues.getMGestureFloatingPreviewTextEnabled(),
-                settingsValues.getMShouldShowLxxSuggestionUi());
-        return getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords.getMWillAutoCorrect(),
-                settingsValues.getMShouldShowLxxSuggestionUi() && shouldOmitTypedWord,
-                mCenterPositionInStrip, mTypedWordPositionWhenAutocorrect);
-    }
-
-    @UsedForTesting
-    static boolean shouldOmitTypedWord(final int inputStyle,
-            final boolean gestureFloatingPreviewTextEnabled,
-            final boolean shouldShowUiToAcceptTypedWord) {
-        final boolean omitTypedWord = (inputStyle == SuggestedWords.Companion.getINPUT_STYLE_TYPING())
-                || (inputStyle == SuggestedWords.Companion.getINPUT_STYLE_TAIL_BATCH())
-                || (inputStyle == SuggestedWords.Companion.getINPUT_STYLE_UPDATE_BATCH()
-                        && gestureFloatingPreviewTextEnabled);
-        return shouldShowUiToAcceptTypedWord && omitTypedWord;
-    }
-
-    @UsedForTesting
-    static int getPositionInSuggestionStrip(final int indexInSuggestedWords,
-            final boolean willAutoCorrect, final boolean omitTypedWord,
-            final int centerPositionInStrip, final int typedWordPositionWhenAutoCorrect) {
-        if (omitTypedWord) {
-            if (indexInSuggestedWords == SuggestedWords.Companion.getINDEX_OF_TYPED_WORD()) {
-                // Ignore.
-                return -1;
-            }
-            if (indexInSuggestedWords == SuggestedWords.Companion.getINDEX_OF_AUTO_CORRECTION()) {
-                // Center in the suggestion strip.
-                return centerPositionInStrip;
-            }
-            // If neither of those, the order in the suggestion strip is left of the center first
-            // then right of the center, to both edges of the suggestion strip.
-            // For example, center-1, center+1, center-2, center+2, and so on.
-            final int n = indexInSuggestedWords;
-            final int offsetFromCenter = (n % 2) == 0 ? -(n / 2) : (n / 2);
-            final int positionInSuggestionStrip = centerPositionInStrip + offsetFromCenter;
-            return positionInSuggestionStrip;
+        final boolean hasTypedWord = suggestedWords.size() > 1
+                && suggestedWords.getTypedWordInfoOrNull() != null;
+        if (hasTypedWord && indexInSuggestedWords == SuggestedWords.Companion.getINDEX_OF_TYPED_WORD()) {
+            return mSuggestionsCountInStrip - 1;
         }
-        final int indexToDisplayMostImportantSuggestion;
-        final int indexToDisplaySecondMostImportantSuggestion;
-        if (willAutoCorrect) {
-            indexToDisplayMostImportantSuggestion = SuggestedWords.Companion.getINDEX_OF_AUTO_CORRECTION();
-            indexToDisplaySecondMostImportantSuggestion = SuggestedWords.Companion.getINDEX_OF_TYPED_WORD();
-        } else {
-            indexToDisplayMostImportantSuggestion = SuggestedWords.Companion.getINDEX_OF_TYPED_WORD();
-            indexToDisplaySecondMostImportantSuggestion = SuggestedWords.Companion.getINDEX_OF_AUTO_CORRECTION();
-        }
-        if (indexInSuggestedWords == indexToDisplayMostImportantSuggestion) {
-            // Center in the suggestion strip.
-            return centerPositionInStrip;
-        }
-        if (indexInSuggestedWords == indexToDisplaySecondMostImportantSuggestion) {
-            // Center-1.
-            return typedWordPositionWhenAutoCorrect;
-        }
-        // If neither of those, the order in the suggestion strip is right of the center first
-        // then left of the center, to both edges of the suggestion strip.
-        // For example, Center+1, center-2, center+2, center-3, and so on.
-        final int n = indexInSuggestedWords + 1;
+        final int n = hasTypedWord ? indexInSuggestedWords : indexInSuggestedWords + 1;
         final int offsetFromCenter = (n % 2) == 0 ? -(n / 2) : (n / 2);
-        final int positionInSuggestionStrip = centerPositionInStrip + offsetFromCenter;
-        return positionInSuggestionStrip;
+        return mCenterPositionInStrip + offsetFromCenter;
     }
 
     private int getSuggestionTextColor(final SuggestedWords suggestedWords,
@@ -354,8 +291,7 @@ final class SuggestionStripLayoutHelper {
                     (PunctuationSuggestions)suggestedWords, stripView);
         }
 
-        final int wordCountToShow = suggestedWords.getWordCountToShow(
-                Settings.getInstance().getCurrent().getMShouldShowLxxSuggestionUi());
+        final int wordCountToShow = suggestedWords.size();
         final int startIndexOfMoreSuggestions = setupWordViewsAndReturnStartIndexOfMoreSuggestions(
                 suggestedWords, mSuggestionsCountInStrip);
         final TextView centerWordView = mWordViews.get(mCenterPositionInStrip);
@@ -500,9 +436,6 @@ final class SuggestionStripLayoutHelper {
                 && count < maxSuggestionInStrip; indexInSuggestedWords++) {
             final int positionInStrip =
                     getPositionInSuggestionStrip(indexInSuggestedWords, suggestedWords);
-            if (positionInStrip < 0) {
-                continue;
-            }
             final TextView wordView = mWordViews.get(positionInStrip);
             // {@link TextView#getTag()} is used to get the index in suggestedWords at
             // {@link SuggestionStripView#onClick(View)}.

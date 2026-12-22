@@ -56,6 +56,10 @@ class Suggest(private val mDictionaryFacilitator: DictionaryFacilitator?) {
         fun onGetSuggestedWords(suggestedWords: SuggestedWords)
     }
 
+    fun cancelSuggestions() {
+        mDictionaryFacilitator?.cancelSuggestions()
+    }
+
     fun getSuggestedWords(wordComposer: WordComposer,
                           ngramContext: NgramContext, keyboard: Keyboard,
                           settingsValuesForSuggestion: SettingsValuesForSuggestion,

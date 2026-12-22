@@ -190,8 +190,15 @@ internal open class InputLogicHandler : Handler.Callback {
                 MSG_GET_SUGGESTED_WORDS, inputStyle, sequenceNumber, callback)?.sendToTarget()
     }
 
+    /** Gives up on every request so far: the word is another by now. */
+    fun cancelSuggestedWords() {
+        mNonUIThreadHandler?.removeMessages(MSG_GET_SUGGESTED_WORDS)
+        mInputLogic?.suggest?.cancelSuggestions()
+    }
+
     open fun getSuggestedWords(inputStyle: Int, sequenceNumber: Int,
                                callback: ((SuggestedWords) -> Unit)) {
+        cancelSuggestedWords()
         mNonUIThreadHandler?.obtainMessage(
                 MSG_GET_SUGGESTED_WORDS, inputStyle, sequenceNumber, object: OnGetSuggestedWordsCallback {
             override fun onGetSuggestedWords(suggestedWords: SuggestedWords) {

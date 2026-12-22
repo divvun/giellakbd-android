@@ -87,18 +87,6 @@ open class SuggestedWords(protected val mSuggestedWordInfoList: ArrayList<Sugges
     }
 
     /**
-     * Get suggested word to show as suggestions to UI.
-     *
-     * @param shouldShowLxxSuggestionUi true if showing suggestion UI introduced in LXX and later.
-     * @return the count of suggested word to show as suggestions to UI.
-     */
-    fun getWordCountToShow(shouldShowLxxSuggestionUi: Boolean): Int {
-        return if (isPrediction || !shouldShowLxxSuggestionUi) {
-            size()
-        } else size() - /* typed word */ 1
-    }
-
-    /**
      * Get suggested word at `index`.
      * @param index The index of the suggested word.
      * @return The suggested word.

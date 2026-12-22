@@ -32,5 +32,12 @@ allprojects {
         mavenCentral()
         google()
         maven { url 'https://jitpack.io' }
+        maven {
+            url 'https://pahkat-3.giellalt.org/maven/divvun/'
+            content {
+                includeGroup 'no.divvun'
+                includeGroup 'nu.necessary'
+            }
+        }
     }
 }

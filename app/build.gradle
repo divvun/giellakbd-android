@@ -36,8 +36,12 @@ android {
             versionName "0.0.0"
         }
 
-        minSdkVersion 21
+        minSdkVersion 26
         targetSdkVersion 36
+
+        ndk {
+            abiFilters 'arm64-v8a'
+        }
     }
 
     kotlinOptions {
@@ -86,15 +90,11 @@ android {
 }
 
 dependencies {
-    // Pahkat FFI components
-    implementation('com.github.divvun:pahkat-client-sdk-java:3bcc79f9ba') {
-        exclude group: 'net.java.dev.jna'
-    }
+    // Installs and updates the proofing bundles
+    implementation 'no.divvun:pahkat-mobile:3.0.0-alpha.2'
 
-    // DivvunSpell FFI components
-    implementation('com.github.divvun:divvunspell-sdk-java:df49bed15b') {
-        exclude group: 'net.java.dev.jna'
-    }
+    // Spells with them
+    implementation 'no.divvun:divvun-runtime-android:0.4.0'
 
     implementation 'com.bugfender.sdk:android:3.+'
 
@@ -102,7 +102,6 @@ dependencies {
     implementation "io.sentry:sentry-android:$sentryVersion"
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk8:$kotlinVersion"
     implementation 'com.google.code.findbugs:jsr305:3.0.2'
-    implementation "net.java.dev.jna:jna:5.17.0@aar"
 
     implementation "androidx.navigation:navigation-fragment-ktx:$navigationVersion"
     implementation "androidx.navigation:navigation-ui-ktx:$navigationVersion"
@@ -116,11 +115,9 @@ dependencies {
     // Android Kotlin Extensions
     implementation "androidx.core:core-ktx:$ktxVersion"
 
-    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2'
+    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2'
 
-    def work_version = "2.10.3"
-    implementation "androidx.work:work-runtime-ktx:$work_version"
-    implementation "androidx.work:work-rxjava2:$work_version"
+    implementation "androidx.work:work-runtime-ktx:2.10.5"
 
     implementation 'io.arrow-kt:arrow-core:0.10.4'
 

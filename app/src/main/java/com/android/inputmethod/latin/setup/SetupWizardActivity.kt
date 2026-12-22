@@ -25,7 +25,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.inputmethod.InputMethodManager
 import android.widget.TextView
-import androidx.work.WorkInfo
+import androidx.lifecycle.Observer
 
 import com.android.inputmethod.compat.TextViewCompatUtils
 import com.android.inputmethod.compat.ViewCompatUtils
@@ -33,9 +33,9 @@ import com.android.inputmethod.latin.R
 import com.android.inputmethod.latin.settings.SettingsActivity
 import com.android.inputmethod.latin.utils.LeakGuardHandlerWrapper
 import com.android.inputmethod.latin.utils.UncachedInputMethodManagerUtils
-import no.divvun.pahkat.WORKMANAGER_TAG_UPDATE
-import no.divvun.pahkat.workManager
-import timber.log.Timber
+import no.divvun.proofing.ProofingPackages
+import no.divvun.proofing.ProofingRun
+import no.divvun.proofing.ProofingStatus
 
 import java.util.ArrayList
 
@@ -274,32 +274,21 @@ class SetupWizardActivity : Activity(), View.OnClickListener {
             return
         }
         updateSetupStepView()
-        observeDownload()
+        if (hasSeenSubtypes) ProofingPackages.installMissing()
+        ProofingPackages.status.observeForever(downloadObserver)
     }
 
-    private fun observeDownload() {
-        // Get the LiveData for the work with a specific tag
-        this.workManager().getWorkInfosByTagLiveData(WORKMANAGER_TAG_UPDATE)
-            .observeForever { workInfos ->
-                val workInfo = workInfos.firstOrNull() ?: return@observeForever
-                Timber.d("WorkInfo $workInfo")
+    override fun onPause() {
+        super.onPause()
+        ProofingPackages.status.removeObserver(downloadObserver)
+    }
 
-                if(mActionFinish.visibility == View.VISIBLE) {
-                    if (workInfo.state == WorkInfo.State.RUNNING) {
-                        mActionFinish.text = getString(R.string.dictionary_downloading)
-                        TextViewCompatUtils.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                            mActionFinish,
-                            resources.getDrawable(R.drawable.ic_setup_download), null, null, null
-                        )
-                    } else {
-                        mActionFinish.text = getString(R.string.setup_finish_action)
-                        TextViewCompatUtils.setCompoundDrawablesRelativeWithIntrinsicBounds(
-                            mActionFinish,
-                            resources.getDrawable(R.drawable.ic_setup_finish), null, null, null
-                        )
-                    }
-                }
-            }
+    private val downloadObserver = Observer<ProofingStatus> { status ->
+        val downloading = status.run != null && status.run !is ProofingRun.WaitingForWifi
+        mActionFinish.text = getString(if (downloading) R.string.dictionary_downloading else R.string.setup_finish_action)
+        val icon = if (downloading) R.drawable.ic_setup_download else R.drawable.ic_setup_finish
+        TextViewCompatUtils.setCompoundDrawablesRelativeWithIntrinsicBounds(
+                mActionFinish, resources.getDrawable(icon), null, null, null)
     }
 
     override fun onBackPressed() {

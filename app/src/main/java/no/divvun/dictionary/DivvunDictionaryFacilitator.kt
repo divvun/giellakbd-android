@@ -18,7 +18,7 @@ import java.util.concurrent.TimeUnit
 class DivvunDictionaryFacilitator : DictionaryFacilitator {
     private var isActive = false
 
-    private var dictionary = DivvunDictionary(null, null)
+    private var dictionary = DivvunDictionary(null)
     private var personalDictionary: PersonalDictionary? = null
 
     // STUB
@@ -87,7 +87,8 @@ class DivvunDictionaryFacilitator : DictionaryFacilitator {
 
         if (dictionary.mLocale != newLocale) {
             Timber.d("Loading DivvunDictionary")
-            dictionary = DivvunDictionary(context, newLocale)
+            dictionary.close()
+            dictionary = DivvunDictionary(newLocale)
         }
 
         if (newLocale != null && personalDictionary?.mLocale != newLocale) {
@@ -101,9 +102,9 @@ class DivvunDictionaryFacilitator : DictionaryFacilitator {
         Timber.d("resetDictionariesForTesting")
     }
 
-    // STUB
     override fun closeDictionaries() {
         Timber.d("closeDictionaries")
+        dictionary.close()
     }
 
     // STUB
@@ -149,20 +150,14 @@ class DivvunDictionaryFacilitator : DictionaryFacilitator {
     }
 
     override fun getSuggestionResults(composedData: ComposedData, ngramContext: NgramContext, keyboard: Keyboard, settingsValuesForSuggestion: SettingsValuesForSuggestion, sessionId: Int, inputStyle: Int): SuggestionResults {
-        val divvunSuggestions = dictionary.getSuggestions(composedData, ngramContext, 0, settingsValuesForSuggestion, sessionId, 0f, FloatArray(0))
-        val personalSuggestions = personalDictionary?.getSuggestions(composedData, ngramContext, 0, settingsValuesForSuggestion, sessionId, 0f, FloatArray(0))
-
-        val suggestionResults = SuggestionResults(divvunSuggestions.size + (personalSuggestions?.size ?: 0), ngramContext.isBeginningOfSentenceContext, true)
-
-        // Add all our suggestions
-        suggestionResults.addAll(divvunSuggestions.take(4))
-        personalSuggestions?.let { suggestionResults.addAll(it) }
-
-        Timber.d("Personal suggestions: $personalSuggestions")
-        Timber.d("All suggestions: $suggestionResults")
-
-        return suggestionResults
+        val suggestions = listOfNotNull(dictionary, personalDictionary)
+                .flatMap { it.getSuggestions(composedData, ngramContext, 0, settingsValuesForSuggestion, sessionId, 0f, FloatArray(0)) }
+                .distinctBy { it.word }
+        return SuggestionResults(suggestions.size, ngramContext.isBeginningOfSentenceContext, true)
+                .apply { addAll(suggestions) }
     }
+
+    override fun cancelSuggestions() = dictionary.cancelSuggestions()
 
     override fun isValidSpellingWord(word: String): Boolean = dictionary.isValidWord(word)
     override fun isValidSuggestionWord(word: String): Boolean = dictionary.isValidWord(word)

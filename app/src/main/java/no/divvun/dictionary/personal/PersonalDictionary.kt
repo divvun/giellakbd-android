@@ -7,6 +7,7 @@ import com.android.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import com.android.inputmethod.latin.common.ComposedData
 import com.android.inputmethod.latin.settings.SettingsValuesForSuggestion
 import com.android.inputmethod.usecases.LanguageUseCase
+import no.divvun.dictionary.DivvunDictionary
 import no.divvun.levenshteinTo
 import timber.log.Timber
 import java.util.*
@@ -48,7 +49,7 @@ class PersonalDictionary(private val context: Context?, locale: Locale) : Dictio
 
         val results = scoreMap.map { (suggestion, levenshteinScore) ->
             SuggestedWordInfo(suggestion, ngramContext.extractPrevWordsContext(),
-                    SuggestedWordInfo.MAX_SCORE - levenshteinScore, SuggestedWordInfo.KIND_COMPLETION, this,
+                    DivvunDictionary.NEXT_SCORE - levenshteinScore, SuggestedWordInfo.KIND_COMPLETION, this,
                     SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
         }
 

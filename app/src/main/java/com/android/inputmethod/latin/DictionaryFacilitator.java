@@ -162,6 +162,11 @@ public interface DictionaryFacilitator {
                                            final SettingsValuesForSuggestion settingsValuesForSuggestion, final int sessionId,
                                            final int inputStyle);
 
+    /**
+     * Gives up on the word {@link #getSuggestionResults} is looking up on another thread.
+     */
+    void cancelSuggestions();
+
     boolean isValidSpellingWord(final String word);
 
     boolean isValidSuggestionWord(final String word);

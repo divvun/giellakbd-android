@@ -1,66 +1,22 @@
 package no.divvun.dictionary
 
-import android.content.Context
 import com.android.inputmethod.latin.Dictionary
 import com.android.inputmethod.latin.NgramContext
 import com.android.inputmethod.latin.SuggestedWords.SuggestedWordInfo
 import com.android.inputmethod.latin.common.ComposedData
 import com.android.inputmethod.latin.settings.SettingsValuesForSuggestion
-import no.divvun.divvunspell.SpellerArchive
-import no.divvun.divvunspell.SpellerConfig
-import no.divvun.packageobserver.SpellerArchiveWatcher
-import timber.log.Timber
-import java.io.File
-import java.io.FileNotFoundException
+import no.divvun.proofing.ProofingBundles
+import no.divvun.proofing.SharedSpeller
+import no.divvun.proofing.Spellers
+import no.divvun.proofing.alternatives
 import java.util.*
 import kotlin.collections.ArrayList
 
-class DivvunDictionary(private val context: Context?, private val locale: Locale?) : Dictionary(TYPE_MAIN, locale) {
-    private val spellerArchiveWatcher: SpellerArchiveWatcher? = context?.let { SpellerArchiveWatcher(it, locale!!) }
-
-    private val speller get(): SpellerArchive? {
-        if (context == null || locale == null) {
-            return null
-        }
-
-        val speller = spellerArchiveWatcher?.archive
-        if (speller != null) {
-            return speller
-        }
-
-        // If no package, try getting it from the assets.
-        val bhfstName = "${locale.toLanguageTag()}.bhfst"
-        val bhfstFile = File(context.cacheDir, bhfstName)
-
-        if (!bhfstFile.exists()) {
-            try {
-                val asset = context.assets.open(bhfstName)
-                asset.copyTo(bhfstFile.outputStream())
-            } catch (e: FileNotFoundException) {
-                // Ignore this.
-            } catch (e: Exception) {
-                Timber.w(e)
-            }
-        }
-
-        if (!bhfstFile.exists()) {
-            try {
-                spellerArchiveWatcher?.archive = SpellerArchive.open(bhfstFile.path)
-                return spellerArchiveWatcher?.archive
-            } catch (e: Exception) {
-                // Ignore Rust errors that are just about missing files.
-                if (!e.toString().contains("No such file or directory")) {
-                    Timber.w(e)
-                }
-            }
-        }
-
-        return null
-    }
-
-    init {
-        Timber.d("DivvunDictionaryCreated")
-    }
+/** The typed word and the speller's suggestions for it, in the speller's order. */
+class DivvunDictionary(locale: Locale?) : Dictionary(TYPE_MAIN, locale) {
+    @Volatile
+    private var speller: SharedSpeller? =
+            locale?.let { ProofingBundles[it.toLanguageTag()] }?.let(Spellers::open)
 
     override fun getSuggestions(
             composedData: ComposedData,
@@ -71,46 +27,39 @@ class DivvunDictionary(private val context: Context?, private val locale: Locale
             weightForLocale: Float,
             inOutWeightOfLangModelVsSpatialModel: FloatArray
     ): ArrayList<SuggestedWordInfo> {
-
-        Timber.d("getSuggestions")
-        val speller = this.speller ?: return ArrayList()
-        val word = composedData.mTypedWord.trim()
-
-        if (word == "") {
-            Timber.wtf("Word was invalid!")
+        val typed = composedData.mTypedWord
+        if (typed.isBlank()) {
             return ArrayList()
         }
-        Timber.d("Got speller")
 
-        val suggestions = mutableListOf(composedData.mTypedWord)
-        val config = SpellerConfig(nBest = N_BEST_SUGGESTION_SIZE, maxWeight = MAX_WEIGHT)
-        val spellerSuggestions = speller.speller().suggest(word, config)
-        suggestions.addAll(spellerSuggestions)
-
-        Timber.d("$suggestions")
-
-        val result = suggestions.mapIndexed { index, suggestion ->
-            if (index == 0) {
-                SuggestedWordInfo(suggestion, ngramContext.extractPrevWordsContext(),
-                        suggestions.size - index, SuggestedWordInfo.KIND_CORRECTION, this,
-                        SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
-            } else {
-                SuggestedWordInfo(suggestion, ngramContext.extractPrevWordsContext(),
-                        SuggestedWordInfo.MAX_SCORE, SuggestedWordInfo.KIND_TYPED, this,
-                        SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
-            }
-        }
-
-        return ArrayList(result)
+        val suggestions = speller?.checkTyped(typed)?.alternatives(typed).orEmpty().take(MAX_SUGGESTIONS)
+        val context = ngramContext.extractPrevWordsContext()
+        return ArrayList(listOf(word(typed, 0, SuggestedWordInfo.KIND_TYPED, context)) +
+                suggestions.mapIndexed { index, suggestion ->
+                    word(suggestion, index + 1, SuggestedWordInfo.KIND_CORRECTION, context)
+                })
     }
 
-    override fun isInDictionary(word: String): Boolean {
-        val speller = this.speller ?: return false
-        return speller.speller().isCorrect(word)
+    private fun word(word: String, rank: Int, kind: Int, context: String) = SuggestedWordInfo(
+            word, context, SuggestedWordInfo.MAX_SCORE - rank, kind, this,
+            SuggestedWordInfo.NOT_AN_INDEX, SuggestedWordInfo.NOT_A_CONFIDENCE)
+
+    /** Gives up on the word [getSuggestions] is looking up, which then has no suggestions. */
+    fun cancelSuggestions() {
+        speller?.cancelTyped()
+    }
+
+    override fun isInDictionary(word: String): Boolean = speller?.isCorrect(word) ?: false
+
+    override fun close() {
+        speller?.close()
+        speller = null
     }
 
     companion object {
-        const val N_BEST_SUGGESTION_SIZE = 3L
-        const val MAX_WEIGHT = 4999.99f
+        private const val MAX_SUGGESTIONS = 3
+
+        /** The best score of a word of another dictionary, which comes after the speller's. */
+        const val NEXT_SCORE = Int.MAX_VALUE - MAX_SUGGESTIONS - 1
     }
 }

@@ -1463,6 +1463,9 @@ class InputLogic
 
     fun performUpdateSuggestionStripSync(settingsValues: SettingsValues,
                                          inputStyle: Int) {
+        suggestionStripDisposable?.dispose()
+        mInputLogicHandler.cancelSuggestedWords()
+
         // Check if we have a suggestion engine attached.
         if (!settingsValues.needsToLookupSuggestions()) {
             if (wordComposer.isComposingWord) {
@@ -1480,7 +1483,6 @@ class InputLogic
 
         val s = Single.create<SuggestedWords> { emitter ->
             mInputLogicHandler.getSuggestedWords(inputStyle, SuggestedWords.NOT_A_SEQUENCE_NUMBER) { suggestedWords ->
-                Log.d(TAG, suggestedWords.size().toString())
                 val typedWordString = wordComposer.typedWord
                 val typedWordInfo = SuggestedWordInfo(
                         typedWordString, "" /* prevWordsContext */,
@@ -1490,9 +1492,11 @@ class InputLogic
                         SuggestedWordInfo.NOT_AN_INDEX /* indexOfTouchPointOfSecondWord */,
                         SuggestedWordInfo.NOT_A_CONFIDENCE)
                 // Show new suggestions if we have at least one. Otherwise keep the old
-                // suggestions with the new typed word. Exception: if the length of the
-                // typed word is <= 1 (after a deletion typically) we clear old suggestions.
-                if (suggestedWords.size() > 1 || typedWordString.length <= 1) {
+                // suggestions with the new typed word. Exceptions: if the length of the
+                // typed word is <= 1 (after a deletion typically), or the word is correct and
+                // needs none, we clear old suggestions.
+                if (suggestedWords.size() > 1 || typedWordString.length <= 1
+                        || suggestedWords.mTypedWordValid) {
                     emitter.onSuccess(suggestedWords)
                 } else {
                     emitter.onSuccess(retrieveOlderSuggestions(typedWordInfo, mSuggestedWords))

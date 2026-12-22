@@ -1,6 +1,6 @@
 # giellakbd-android
 
-An Android keyboard for marginalised languages, built on Google's LatinIME (the AOSP keyboard). It uses [DivvunSpell](https://github.com/divvun/divvunspell) for spelling suggestions and [Pahkat](https://github.com/divvun/pahkat) to download and update spellers on the device.
+An Android keyboard for marginalised languages, built on Google's LatinIME (the AOSP keyboard). It uses [Divvun Runtime](https://github.com/divvun/divvun-runtime) for spelling suggestions and [Pahkat](https://github.com/divvun/pahkat-next) to download and update what they need. It runs on Android 8 and later, on 64-bit ARM.
 
 ## How it fits together
 
@@ -11,9 +11,9 @@ On Android, one app ships many languages. Two bundles define which languages go 
 - [divvun-dev-keyboard](https://github.com/divvun/divvun-dev-keyboard): the testing app.
 - [divvun-keyboard](https://github.com/divvun/divvun-keyboard): the production app.
 
-kbdgen turns a bundle into an Android project. It clones this repository, downloads the native libraries, generates the layouts, strings, input method subtypes and launcher icons, writes `app/local.gradle`, and runs `./gradlew assembleRelease`.
+kbdgen turns a bundle into an Android project. It clones this repository, generates the layouts, strings, input method subtypes and launcher icons, writes `app/local.gradle`, and runs `./gradlew assembleRelease`.
 
-This repository alone doesn't produce a usable keyboard: the layouts, language resources and native libraries all come from kbdgen. To work on it, generate a project with kbdgen and work in that.
+This repository alone doesn't produce a usable keyboard: the layouts and language resources come from kbdgen. To work on it, generate a project with kbdgen and work in that.
 
 ## Building
 
@@ -39,7 +39,7 @@ kbdgen target --bundle-path divvun-dev-keyboard/divvun-dev.kbdgen --output-path 
 
 `kbdgen fetch` downloads the language layouts the combined bundle lists. `kbdgen target … android build` then generates the project in `build/android/repo` and runs an unsigned release build. Open `build/android/repo` in Android Studio.
 
-To regenerate the layouts and resources without cloning again or downloading the native libraries, run the same `kbdgen target` command with `android generate` instead of `android build`.
+To regenerate the layouts and resources without cloning again, run the same `kbdgen target` command with `android generate` instead of `android build`.
 
 ### Making changes
 
@@ -47,26 +47,30 @@ The generated project is a git clone of this repository, so you can commit and p
 
 kbdgen always clones `main` from GitHub, so a change only reaches kbdgen builds (including releases) once it's merged to `main`.
 
+## Spelling suggestions
+
+Each language's spellers come in a proofing bundle, a `.drb` file, inside the Pahkat package `main/proofing-<language>` on [pahkat-3.giellalt.org](https://pahkat-3.giellalt.org). kbdgen writes the package, the bundle's path in it and the app's channel into each layout's `assets/layouts/<tag>.json`:
+
+```json
+"proofing": {
+  "package": "main/proofing-crk",
+  "path": "share/divvun/proofing/crk-Cans.drb",
+  "channel": "stable"
+}
+```
+
+`app/src/main/java/no/divvun/proofing` does the rest:
+
+- `ProofingPackages` installs the packages of the enabled keyboards and keeps them updated. It is the only code that calls Pahkat's client, `no.divvun:pahkat-mobile`. Downloads wait for an unmetered network unless the user asks for one on mobile data, in the "Spelling suggestions" settings. An app of the `dev` channel offers updates there instead of downloading them, since development builds are never published as patches.
+- `Spellers` opens the bundles where they lie, in the package's `package.pkt.box`, with `no.divvun:divvun-runtime-android`. The keyboard and Android's spell checker share one loaded speller for each language.
+
+`assets/pahkat-keys.styx` is the list of keys the client trusts, byte for byte the one the server publishes at `/v1/keys`.
+
+To try an app against another server, override the string `pahkat_server` and that asset in `app/src/debug`, and allow cleartext traffic there if the server has no TLS.
+
 ## Native libraries
 
-The app needs `libdivvunspell.so` and `libpahkat_client.so` in `app/src/main/jniLibs/<abi>/`. kbdgen downloads prebuilt copies from the GitHub releases of [divvunspell](https://github.com/divvun/divvunspell/releases) and [pahkat](https://github.com/divvun/pahkat/releases).
-
-To build them yourself:
-
-1. Install NDK 28 or 29 from Android Studio's SDK Manager, and install [cargo-ndk](https://github.com/bbqsrc/cargo-ndk): `cargo install cargo-ndk`.
-2. In a checkout of [divvunspell](https://github.com/divvun/divvunspell), check out the tag of the release kbdgen uses (currently `libdivvunspell/v1.0.0-beta.6`). Newer versions build a library with a different name, which this app doesn't load. Then run:
-
-   ```sh
-   cargo ndk -t armeabi-v7a -t arm64-v8a -o ./lib build -vv --lib --release --features internal_ffi
-   ```
-
-3. In a checkout of [pahkat](https://github.com/divvun/pahkat), go to `pahkat-client-core` and run:
-
-   ```sh
-   cargo ndk -t armeabi-v7a -t arm64-v8a -o ./lib build -vv --features ffi,prefix --release
-   ```
-
-4. Copy the contents of each `lib` directory into `app/src/main/jniLibs/`.
+Every native library comes with a dependency, for `arm64-v8a` only.
 
 ## Releases
 

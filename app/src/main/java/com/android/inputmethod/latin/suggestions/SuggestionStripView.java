@@ -221,7 +221,7 @@ public final class SuggestionStripView extends RelativeLayout implements OnClick
         if (getWidth() <= 0) {
             return false;
         }
-        final String importantNoticeTitle = ImportantNoticeUtils.getSuggestContactsNoticeTitle(
+        final String importantNoticeTitle = ImportantNoticeUtils.getImportantNoticeTitle(
                 getContext());
         if (TextUtils.isEmpty(importantNoticeTitle)) {
             return false;

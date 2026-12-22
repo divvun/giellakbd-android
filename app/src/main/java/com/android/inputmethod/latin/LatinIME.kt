@@ -76,9 +76,8 @@ import com.android.inputmethod.latin.touchinputconsumer.GestureConsumer
 import com.android.inputmethod.latin.utils.*
 import no.divvun.dictionary.DivvunDictionaryFacilitator
 import no.divvun.domain.loadKeyboardDescriptor
-import no.divvun.pahkat.UpdateWorker
-import no.divvun.pahkat.hasSubtypesChanged
-import no.divvun.pahkat.restartUpdaterIfSubtypesChanged
+import no.divvun.proofing.ProofingNotice
+import no.divvun.proofing.ProofingPackages
 import timber.log.Timber
 import java.io.FileDescriptor
 import java.io.PrintWriter
@@ -789,7 +788,7 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
     }
 
     override fun onStartInput(editorInfo: EditorInfo, restarting: Boolean) {
-        restartUpdaterIfSubtypesChanged()
+        ProofingPackages.installMissing()
         mHandler.onStartInput(editorInfo, restarting)
     }
 
@@ -1268,6 +1267,11 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
     // Callback for the {@link SuggestionStripView}, to call when the important notice strip is
     // pressed.
     override fun showImportantNoticeContents() {
+        if (ProofingNotice.isDue(this)) {
+            requestHideSelf(0)
+            ProofingNotice.open(this)
+            return
+        }
         PermissionsManager.get(this).requestPermissions(
                 this /* PermissionsResultCallback */, null, permission.READ_CONTACTS)/* activity */
     }

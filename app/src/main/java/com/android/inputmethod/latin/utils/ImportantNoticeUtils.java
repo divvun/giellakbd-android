@@ -31,6 +31,8 @@ import com.android.inputmethod.latin.settings.SettingsValues;
 
 import java.util.concurrent.TimeUnit;
 
+import no.divvun.proofing.ProofingNotice;
+
 public final class ImportantNoticeUtils {
     private static final String TAG = ImportantNoticeUtils.class.getSimpleName();
 
@@ -82,6 +84,10 @@ public final class ImportantNoticeUtils {
 
     public static boolean shouldShowImportantNotice(final Context context,
             final SettingsValues settingsValues) {
+        if (ProofingNotice.INSTANCE.isDue(context)) {
+            return true;
+        }
+
         // Check to see whether "Use Contacts" is enabled by the user.
         if (!settingsValues.getMUseContactsDict()) {
             return false;
@@ -111,7 +117,13 @@ public final class ImportantNoticeUtils {
         return true;
     }
 
-    public static String getSuggestContactsNoticeTitle(final Context context) {
+    public static String getImportantNoticeTitle(final Context context) {
+        return ProofingNotice.INSTANCE.isDue(context)
+                ? context.getString(R.string.important_notice_proofing)
+                : getSuggestContactsNoticeTitle(context);
+    }
+
+    private static String getSuggestContactsNoticeTitle(final Context context) {
         return context.getResources().getString(R.string.important_notice_suggest_contact_names);
     }
 
