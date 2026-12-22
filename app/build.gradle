@@ -1,3 +1,8 @@
+import com.android.build.api.artifact.SingleArtifact
+
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
 // Comment this block out during development.
 plugins {
     id 'com.github.triplet.play' version '3.12.1'
@@ -155,4 +160,39 @@ dependencies {
 
 repositories {
     mavenCentral()
+}
+
+/** Fails for a library that a phone with 16 KB pages cannot load, since Google Play refuses the app. */
+abstract class CheckPageSizes extends DefaultTask {
+    static final int LOADABLE = 1
+    static final long PAGE = 16 * 1024
+
+    @InputDirectory
+    abstract DirectoryProperty getLibraries()
+
+    @TaskAction
+    void check() {
+        // The dependencies bring libraries for other processors, which are not packaged.
+        def packaged = libraries.asFileTree.matching { include '**/arm64-v8a/*.so' }.files
+        def unaligned = packaged.findAll { library ->
+            // The offsets are those of a 64-bit ELF file's header and program headers.
+            def elf = ByteBuffer.wrap(library.bytes).order(ByteOrder.LITTLE_ENDIAN)
+            def (headers, size, count) = [elf.getLong(32) as int, elf.getShort(54), elf.getShort(56)]
+            (0..<count).collect { headers + it * size }
+                    .any { elf.getInt(it) == LOADABLE && elf.getLong(it + 48) % PAGE != 0 }
+        }
+        if (packaged.isEmpty() || unaligned) {
+            throw new GradleException("Not aligned to 16 KB pages: ${unaligned*.name.join(', ') ?: 'no library found'}")
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def name = variant.name.capitalize()
+        def check = tasks.register("check${name}PageSizes", CheckPageSizes) {
+            libraries.set(variant.artifacts.get(SingleArtifact.MERGED_NATIVE_LIBS.INSTANCE))
+        }
+        tasks.matching { it.name == "assemble$name" }.configureEach { dependsOn check }
+    }
 }

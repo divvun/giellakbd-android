@@ -70,7 +70,7 @@ To try an app against another server, override the string `pahkat_server` and th
 
 ## Native libraries
 
-Every native library comes with a dependency, for `arm64-v8a` only.
+Every native library comes with a dependency, for `arm64-v8a` only. Google Play refuses an app with a library that a phone with 16 KB memory pages cannot load, so `check<Variant>PageSizes` fails the build for one.
 
 ## Releases
 
