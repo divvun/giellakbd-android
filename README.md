@@ -72,6 +72,10 @@ To try an app against another server, override the string `pahkat_server` and th
 
 Every native library comes with a dependency, for `arm64-v8a` only. Google Play refuses an app with a library that a phone with 16 KB memory pages cannot load, so `check<Variant>PageSizes` fails the build for one.
 
+## Licences
+
+The About page lists the open-source software in the app: what the libraries with native code say they are made of, and what `assets/licences/libraries.json` names, with each licence's text beside it. A new dependency goes into that file.
+
 ## Releases
 
 This repository has no CI of its own. Releases are built on Buildkite by [divvun-actions](https://github.com/divvun/divvun-actions). Each `main` build of divvun-keyboard or divvun-dev-keyboard runs kbdgen, which picks up this repository's `main`, and uploads the signed APK to the alpha track on Google Play.

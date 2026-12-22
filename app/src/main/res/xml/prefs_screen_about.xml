@@ -27,4 +27,8 @@
         android:key="version_code"
         android:title="@string/prefs_about_version_code"
         />
+    <PreferenceScreen
+        android:fragment="com.android.inputmethod.latin.settings.LicencesSettingsFragment"
+        android:key="screen_licences"
+        android:title="@string/settings_screen_licences" />
 </PreferenceScreen>

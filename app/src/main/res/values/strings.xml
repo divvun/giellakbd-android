@@ -625,6 +625,8 @@ Tip: You can download and remove dictionaries by going to &lt;b>Languages&#160;&
     <string name="proofing_mobile_data_summary">Your operator may charge you for the data</string>
     <string name="proofing_update">Update available: download %1$s</string>
     <string name="settings_screen_about">About</string>
+    <!-- Settings screen title for the licenses of the open-source software in the app [CHAR LIMIT=33] -->
+    <string name="settings_screen_licences">Open-source licenses</string>
     <string name="prefs_about_version_name">Version Name</string>
     <string name="prefs_about_version_code">Version Code</string>
 </resources>

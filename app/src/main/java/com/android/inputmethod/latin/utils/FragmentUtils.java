@@ -24,6 +24,7 @@ import com.android.inputmethod.latin.settings.CorrectionSettingsFragment;
 import com.android.inputmethod.latin.settings.CustomInputStyleSettingsFragment;
 import com.android.inputmethod.latin.settings.DebugSettingsFragment;
 import com.android.inputmethod.latin.settings.GestureSettingsFragment;
+import com.android.inputmethod.latin.settings.LicencesSettingsFragment;
 import com.android.inputmethod.latin.settings.PreferencesSettingsFragment;
 import com.android.inputmethod.latin.settings.ProofingSettingsFragment;
 import com.android.inputmethod.latin.settings.SettingsFragment;
@@ -35,6 +36,7 @@ public class FragmentUtils {
     private static final HashSet<String> sLatinImeFragments = new HashSet<>();
     static {
         sLatinImeFragments.add(AboutPreferences.class.getName());
+        sLatinImeFragments.add(LicencesSettingsFragment.class.getName());
         sLatinImeFragments.add(PreferencesSettingsFragment.class.getName());
         sLatinImeFragments.add(ProofingSettingsFragment.class.getName());
         sLatinImeFragments.add(AccountsSettingsFragment.class.getName());
