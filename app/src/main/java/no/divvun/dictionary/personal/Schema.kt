@@ -9,7 +9,7 @@ import java.lang.reflect.Type
 typealias Dictionary = List<DictionaryWord>
 
 @Entity(tableName = "languages",
-        indices = [Index("language", unique = true)])
+        indices = [Index("language", "country", "variant", unique = true)])
 data class Language(
         val language: String,
         val country: String = "",
