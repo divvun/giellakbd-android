@@ -18,9 +18,12 @@ package com.android.inputmethod.latin;
 
 import android.content.Context;
 import android.graphics.Rect;
+import android.os.Build;
 import android.util.AttributeSet;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowInsets;
 import android.widget.FrameLayout;
 
 import com.android.inputmethod.accessibility.AccessibilityUtils;
@@ -34,6 +37,7 @@ public final class InputView extends FrameLayout {
     private KeyboardTopPaddingForwarder mKeyboardTopPaddingForwarder;
     private MoreSuggestionsViewCanceler mMoreSuggestionsViewCanceler;
     private MotionEventForwarder<?, ?> mActiveForwarder;
+    private int mNavigationBarHeight;
 
     public InputView(final Context context, final AttributeSet attrs) {
         super(context, attrs, 0);
@@ -48,6 +52,45 @@ public final class InputView extends FrameLayout {
                 mMainKeyboardView, suggestionStripView);
         mMoreSuggestionsViewCanceler = new MoreSuggestionsViewCanceler(
                 mMainKeyboardView, suggestionStripView);
+    }
+
+    @Override
+    protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        // The window passes its insets on when they change, not when it is given a new input view.
+        requestApplyInsets();
+    }
+
+    @Override
+    public WindowInsets onApplyWindowInsets(final WindowInsets insets) {
+        // From Android 15 on, the keyboard's window goes on behind the navigation bar.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+            setNavigationBarHeight(insets.getInsets(
+                    WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout()).bottom);
+        }
+        return super.onApplyWindowInsets(insets);
+    }
+
+    private void setNavigationBarHeight(final int height) {
+        if (mNavigationBarHeight == height) {
+            return;
+        }
+        mNavigationBarHeight = height;
+        setBottomMargin(findViewById(R.id.main_keyboard_frame), height);
+        setBottomMargin(findViewById(R.id.emoji_palettes_view), height);
+        final View background = findViewById(R.id.navigation_bar_background);
+        background.getLayoutParams().height = height;
+        background.requestLayout();
+    }
+
+    private static void setBottomMargin(final View view, final int margin) {
+        ((ViewGroup.MarginLayoutParams)view.getLayoutParams()).bottomMargin = margin;
+        view.requestLayout();
+    }
+
+    /** The height of the navigation bar under the keyboard, or 0 where the window ends above it. */
+    public int getNavigationBarHeight() {
+        return mNavigationBarHeight;
     }
 
     public void setKeyboardTopPadding(final int keyboardTopPadding) {
