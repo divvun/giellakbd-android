@@ -178,13 +178,17 @@ class UpdateWorker(context: Context, params: WorkerParameters) : Worker(context,
             IllegalArgumentException("packageStorePath cannot be null").toData()
         )
 
-        App.ensurePahkatInit(applicationContext)
+        PahkatClient.Android.init(applicationContext.applicationInfo.dataDir).orThrow()
 
+        // Opening the store downloads the index of each repository in its config.
         val packageStore =
-            when (val result = PrefixPackageStore.open(packageStorePath)) {
+            when (val result = PrefixPackageStore.openOrCreate(packageStorePath)) {
                 is Either.Left -> return Result.failure(result.a.toData())
                 is Either.Right -> result.b
             }
+
+        // Repos need trailing / or will be very mad.
+        packageStore.config().orThrow().setRepos(Spellers.config.repos().value).orThrow()
 
         Timber.d("Refreshing repos")
         packageStore.forceRefreshRepos().orThrow()

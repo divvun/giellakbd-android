@@ -2,48 +2,15 @@ package no.divvun
 
 import android.app.Application
 import android.content.Context
-import arrow.core.Either
 import no.divvun.packageobserver.PackageObserver
 import no.divvun.pahkat.UpdateWorker
-import no.divvun.pahkat.client.PahkatClient
-import no.divvun.pahkat.client.PrefixPackageStore
-import no.divvun.pahkat.client.ffi.orThrow
 import timber.log.Timber
 
 fun prefixPath(context: Context): String = "${context.applicationInfo.dataDir}/no_backup/pahkat"
 
 @Suppress("unused")
 class App : Application() {
-    companion object {
-        private var pahkatHasInitialized = false
-
-        fun ensurePahkatInit(context: Context) {
-            if (pahkatHasInitialized) return
-
-            pahkatHasInitialized = true
-
-            Spellers.init(context)
-            val prefixPath = prefixPath(context)
-
-            Timber.d("Spellers ${Spellers.config.value.values}")
-
-//            PahkatClient.enableLogging()
-            PahkatClient.Android.init(context.applicationInfo.dataDir).orThrow()
-
-            val prefix = when (val result = PrefixPackageStore.openOrCreate(prefixPath)) {
-                is Either.Left -> {
-                    Timber.e("Failed to get packageStore ${result.a}")
-                    throw RuntimeException("Unable to open/create prefix package store!")
-                }
-                is Either.Right -> result.b
-            }
-
-            // Repos need trailing / or will be very mad.
-            val config = prefix.config().orThrow()
-            config.setRepos(Spellers.config.repos().value).orThrow()
-        }
-    }
-
+    /** No keyboard is shown until this returns, so nothing here may wait for the network. */
     override fun onCreate() {
         super.onCreate()
 
@@ -51,9 +18,7 @@ class App : Application() {
         Timber.plant(tree)
         Timber.d("onCreate")
 
-        // Init PahkatClient
-
-        ensurePahkatInit(this)
+        Spellers.init(this)
         PackageObserver.init(this)
 
 //        val bugfenderId = getString(R.string.bugfender_id)
