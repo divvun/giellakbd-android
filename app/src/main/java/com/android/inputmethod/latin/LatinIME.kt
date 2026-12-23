@@ -47,8 +47,6 @@ import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodSubtype
 import androidx.annotation.RequiresApi
 import androidx.core.view.WindowCompat
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
 import com.android.inputmethod.accessibility.AccessibilityUtils
 import com.android.inputmethod.annotations.UsedForTesting
 import com.android.inputmethod.compat.EditorInfoCompatUtils
@@ -97,10 +95,9 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
     internal val mHardwareEventDecoders = SparseArray<HardwareEventDecoder>(1)
 
     // TODO: Move these {@link View}s to {@link KeyboardSwitcher}.
-    private var mInputView: View? = null
+    private var mInputView: InputView? = null
     private var mInsetsUpdater: ViewOutlineProviderCompatUtils.InsetsUpdater? = null
     private var mSuggestionStripView: SuggestionStripView? = null
-    private var mSpacerView: View? = null
 
     private var mRichImm: RichInputMethodManager? = null
     @UsedForTesting
@@ -651,7 +648,6 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
         unregisterReceiver(mRingerModeChangeReceiver)
         unregisterReceiver(mDictionaryDumpBroadcastReceiver)
         mStatsUtilsManager.onDestroy(this /* context */)
-        mSpacerView = null
         super.onDestroy()
     }
 
@@ -694,18 +690,9 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
 
     override fun setInputView(view: View) {
         super.setInputView(view)
-        mInputView = view
+        mInputView = view as InputView
         mInsetsUpdater = ViewOutlineProviderCompatUtils.setInsetsOutlineProvider(view)
         updateSoftInputWindowLayoutParameters()
-        
-        // Reset spacer view when input view changes
-        mSpacerView = null
-        
-        // Setup insets handling for edge-to-edge on Android 15+
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
-            setupInputViewInsets(view)
-        }
-        
         mSuggestionStripView = view.findViewById<View>(R.id.suggestion_strip_view) as SuggestionStripView
         if (hasSuggestionStripView()) {
             mSuggestionStripView!!.setListener(this, view)
@@ -736,48 +723,6 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
             }
         } catch (e: Exception) {
             Log.w(TAG, "Failed to setup edge-to-edge for InputMethodService", e)
-        }
-    }
-    
-    private fun setupInputViewInsets(view: View) {
-        // Apply system bar insets to the keyboard view to prevent overlapping with navigation buttons
-        ViewCompat.setOnApplyWindowInsetsListener(view) { v, insets ->
-            val systemBars = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
-            )
-            
-            // Add a bottom spacer to make the keyboard view taller instead of using padding
-            // Padding shows transparency that looks broken
-            if (systemBars.bottom > 0) {
-                addBottomSpacerToKeyboard(v, systemBars.bottom)
-            }
-            
-            insets
-        }
-    }
-    
-    private fun addBottomSpacerToKeyboard(inputView: View, spacerHeight: Int) {
-        val mainKeyboardFrame = inputView.findViewById<android.view.ViewGroup>(R.id.main_keyboard_frame)
-        mainKeyboardFrame?.let { frameLayout ->
-            if (mSpacerView == null) {
-                val keyboardView = frameLayout.findViewById<View>(R.id.keyboard_view)
-                mSpacerView = View(this).apply {
-                    layoutParams = android.widget.LinearLayout.LayoutParams(
-                        android.widget.LinearLayout.LayoutParams.MATCH_PARENT,
-                        spacerHeight
-                    )
-                    keyboardView?.background?.let { keyboardBackground ->
-                        background = keyboardBackground.constantState?.newDrawable()
-                    }
-                }
-                
-                frameLayout.addView(mSpacerView)
-            } else {
-                // Update existing spacer height
-                val layoutParams = mSpacerView?.layoutParams
-                layoutParams?.height = spacerHeight
-                mSpacerView?.layoutParams = layoutParams
-            }
         }
     }
 
@@ -1162,8 +1107,7 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
             mSuggestionStripView!!.height
         else
             0
-        val spacerHeight = mSpacerView?.layoutParams?.height ?: 0
-        val visibleTopY = inputHeight - visibleKeyboardView.height - suggestionsHeight - spacerHeight
+        val visibleTopY = inputHeight - visibleKeyboardView.height - suggestionsHeight - mInputView!!.navigationBarHeight
         mSuggestionStripView!!.setMoreSuggestionsHeight(visibleTopY)
         // Need to set expanded touchable region only if a keyboard view is being shown.
         if (visibleKeyboardView.isShown) {

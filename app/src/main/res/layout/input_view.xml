@@ -29,4 +29,12 @@
     <include
         android:id="@+id/emoji_palettes_view"
         layout="@layout/emoji_palettes_view" />
+    <!-- The keyboard's background behind the navigation bar, whose height {@link InputView} gives
+         it. -->
+    <View
+        android:id="@+id/navigation_bar_background"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_gravity="bottom"
+        style="?attr/mainKeyboardViewStyle" />
 </com.android.inputmethod.latin.InputView>
