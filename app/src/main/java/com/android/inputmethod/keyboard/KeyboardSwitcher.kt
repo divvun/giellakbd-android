@@ -145,7 +145,7 @@ class KeyboardSwitcher private constructor()// Intentional empty constructor for
         val builder = KeyboardLayoutSet.Builder(
                 context, editorInfo)
         val res = context.resources
-        val keyboardWidth = ResourceUtils.getDefaultKeyboardWidth(res)
+        val keyboardWidth = ResourceUtils.getDefaultKeyboardWidth(context)
         val keyboardHeight = ResourceUtils.getKeyboardHeight(res, settingsValues)
         builder.setKeyboardGeometry(keyboardWidth, keyboardHeight)
         builder.setSubtype(mRichImm.currentSubtype)
