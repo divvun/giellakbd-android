@@ -54,7 +54,7 @@ class KeyboardSwitcher private constructor()// Intentional empty constructor for
     private val mKeyboardTextsSet = KeyboardTextsSet()
 
     private var mKeyboardTheme: KeyboardTheme? = null
-    private var mThemeContext: Context? = null
+    private var mThemeContext: ContextThemeWrapper? = null
 
     val keyboard: Keyboard?
         get() = if (mainKeyboardView != null) {
@@ -129,7 +129,9 @@ class KeyboardSwitcher private constructor()// Intentional empty constructor for
             return false
         }
 
-        if (mThemeContext == null || keyboardTheme != mKeyboardTheme) {
+        // This object outlives the keyboard service, and Android tells the context of a service that
+        // has ended nothing of the phone being turned.
+        if (mThemeContext?.baseContext !== context || keyboardTheme != mKeyboardTheme) {
             mKeyboardTheme = keyboardTheme
             mThemeContext = ContextThemeWrapper(context, keyboardTheme.mStyleId)
             KeyboardLayoutSet.onKeyboardThemeChanged()
