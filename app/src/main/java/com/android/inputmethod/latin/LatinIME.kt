@@ -1315,7 +1315,8 @@ class LatinIME : InputMethodService(), KeyboardActionListener, SuggestionStripVi
         // TODO: have the keyboard pass the correct key code when we need it.
         val event = Event.createSoftwareTextEvent(rawText, Constants.CODE_OUTPUT_TEXT)
         val completeInputTransaction = mInputLogic.onTextInput(mSettings.current, event,
-                mKeyboardSwitcher.keyboardShiftMode, mHandler)
+                mKeyboardSwitcher.keyboardShiftMode,
+                mKeyboardSwitcher.currentKeyboardScriptId, mHandler)
         updateStateAfterInputTransaction(completeInputTransaction)
         mKeyboardSwitcher.onEvent(event, currentAutoCapsState, currentRecapitalizeState)
     }
