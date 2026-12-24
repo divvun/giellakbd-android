@@ -292,6 +292,9 @@ class InputLogic
     fun onTextInput(settingsValues: SettingsValues, event: Event,
                     keyboardShiftMode: Int, handler: LatinIME.UIHandler): InputTransaction {
         val rawText = event.textToCommit.toString()
+        if (isPartOfWord(rawText, settingsValues)) {
+            return onLettersInput(rawText, settingsValues, keyboardShiftMode, handler)
+        }
         val inputTransaction = InputTransaction(settingsValues, event,
                 SystemClock.uptimeMillis(), mSpaceState,
                 getActualCapsMode(settingsValues, keyboardShiftMode))
@@ -314,6 +317,27 @@ class InputLogic
         mEnteredText = text
         mWordBeingCorrectedByCursor = null
         inputTransaction.setDidAffectContents()
+        inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
+        return inputTransaction
+    }
+
+    /** Whether a key's text is letters with their marks, such as x̌ or k̓ʷ, unlike .com or a smiley. */
+    private fun isPartOfWord(text: String, settingsValues: SettingsValues): Boolean =
+            Character.isLetter(text.codePointAt(0)) && text.codePoints().allMatch {
+                settingsValues.isWordCodePoint(it)
+                        || Character.getType(it) == Character.NON_SPACING_MARK.toInt()
+            }
+
+    /** Types a key's letters one by one, so that they are part of the word being typed. */
+    private fun onLettersInput(letters: String, settingsValues: SettingsValues,
+                               keyboardShiftMode: Int, handler: LatinIME.UIHandler): InputTransaction {
+        mConnection.beginBatchEdit()
+        val inputTransaction = StringUtils.toCodePointArray(letters).map {
+            onCodeInput(settingsValues, Event.createEventForCodePointFromUnknownSource(it),
+                    keyboardShiftMode, handler)
+        }.last()
+        mEnteredText = letters
+        mConnection.endBatchEdit()
         inputTransaction.requireShiftUpdate(InputTransaction.SHIFT_UPDATE_NOW)
         return inputTransaction
     }
@@ -1071,8 +1095,12 @@ class InputLogic
                 }
                 StatsUtils.onBackspaceWordDelete(rejectedSuggestion.length)
             } else {
-                wordComposer.applyProcessedEvent(event)
-                StatsUtils.onBackspacePressed(1)
+                // After a key that typed several characters, take them all back.
+                val typed = mEnteredText?.takeIf(wordComposer.typedWord::endsWith)
+                val count = typed?.let { it.codePointCount(0, it.length) } ?: 1
+                repeat(count) { wordComposer.applyProcessedEvent(event) }
+                mEnteredText = null
+                StatsUtils.onBackspacePressed(count)
             }
             if (wordComposer.isComposingWord) {
                 setComposingTextInternal(getTextWithUnderline(wordComposer.typedWord), 1)
