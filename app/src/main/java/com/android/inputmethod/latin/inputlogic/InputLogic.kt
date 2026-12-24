@@ -323,7 +323,8 @@ class InputLogic
 
     /** Whether a key's text is letters with their marks, such as x̌ or k̓ʷ, unlike .com or a smiley. */
     private fun isPartOfWord(text: String, settingsValues: SettingsValues): Boolean =
-            Character.isLetter(text.codePointAt(0)) && text.codePoints().allMatch {
+            text.isNotEmpty() && Character.isLetter(text.codePointAt(0))
+                    && StringUtils.toCodePointArray(text).all {
                 settingsValues.isWordCodePoint(it)
                         || Character.getType(it) == Character.NON_SPACING_MARK.toInt()
             }
