@@ -99,7 +99,7 @@ dependencies {
     implementation 'no.divvun:pahkat-mobile:3.0.0-alpha.2'
 
     // Spells with them
-    implementation 'no.divvun:divvun-runtime-android:0.4.1'
+    implementation 'no.divvun:divvun-runtime-android:0.4.2'
 
     implementation 'com.bugfender.sdk:android:3.+'
 
