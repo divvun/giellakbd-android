@@ -26,6 +26,12 @@
     <uses-permission android:name="android.permission.WRITE_USER_DICTIONARY" />
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- The libraries that download packages can do it in a foreground service, for which Google
+         Play wants a declaration. Without the permissions the service must go as well: starting it
+         would then end the app. The downloads go on without it. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" tools:node="remove" />
+
     <application
         android:name="no.divvun.App"
         android:allowBackup="false"
@@ -44,6 +50,9 @@
             </intent-filter>
         </activity>
         <!-- Services -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            tools:node="remove" />
         <service
             android:exported="false"
             android:name="com.android.inputmethod.latin.LatinIME"
