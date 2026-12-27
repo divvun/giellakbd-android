@@ -96,10 +96,10 @@ android {
 
 dependencies {
     // Installs and updates the proofing bundles
-    implementation 'no.divvun:pahkat-mobile:3.0.0-alpha.2'
+    implementation 'no.divvun:pahkat-mobile:3.0.0-alpha.3'
 
     // Spells with them
-    implementation 'no.divvun:divvun-runtime-android:0.4.2'
+    implementation 'no.divvun:divvun-runtime-android:0.4.4'
 
     implementation 'com.bugfender.sdk:android:3.+'
 
